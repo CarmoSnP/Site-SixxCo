@@ -1,0 +1,84 @@
+# Sixx Co. — site portfólio
+
+Landing page / mostruário da **Sixx Co.** (estúdio de sites, motion e design), feita em **React 19 + TypeScript 7 + Vite 8 + Tailwind CSS 4** com React Router 8 (SPA). Estrutura e estilo seguem o site Atlantis (`Downloads/atlatis_site`). Conteúdo e conversa em **português do Brasil**.
+
+## Convenções de código
+
+- **Nomes em inglês**: arquivos, pastas, variáveis, funções, tipos, campos e assets. Só texto visível, rotas (`/portfolio`) e âncoras (`#contato`) em português.
+- **Sem comentários** no código; explicações vão aqui.
+- `views` importa de `app`; `app` nunca importa de `views` (exceção: `app/router.tsx`).
+
+## Comandos
+
+- `npm run dev` — http://localhost:5173
+- `npm run build` — checagem de tipos + build em `dist/`
+- `npm run lint` — oxlint
+- `npm test` — testes com `node --test` em `tests/`
+
+## Estrutura
+
+```
+public/assets/img           logos convertidos (logo, logo-centered, mark, mark-dark, favicon)
+src/
+  styles/index.css          tokens @theme + @font-face Tungsten + utilitários (page, eyebrow, heading, heading-*, process-track/playhead) + reveal, stage, reveal-word, faq
+  app/
+    router.tsx              /, /portfolio/:category?, *
+    config/site.ts          email e links (WhatsApp, Instagram, Behance)
+    content/projects.ts     >>> PROJETOS DO PORTFÓLIO (editar aqui) <<<
+    types/project.ts        Project, ProjectCategory
+    services/projects.ts    CATEGORIES, filterByCategory, featuredProjects, isCategory
+    hooks/                  use-in-view, use-page-meta, use-scrolled
+    lib/cn.ts               clsx + tailwind-merge
+  views/
+    layouts/root-layout.tsx Header, <Outlet/>, ContactSection (#contato), Footer
+    pages/                  home, portfolio, not-found
+    components/ ui/ layout/ home/ portfolio/ contact/
+```
+
+## Portfólio
+
+- Rotas: `/projeto/:id` (estudo de caso), `/portfolio` (todos), `/portfolio/sites`, `/portfolio/motion`, `/portfolio/design`. Categoria inválida redireciona para `/portfolio`.
+- `Project`: `{ id, title, client, category: 'sites'|'motion'|'design', year, summary, tags?, cover?, coverHiRes?, video?, url?, liveUrl?, features?: { title, text }[], palette?, graphics?: { summary, cover, palette? }, featured? }`
+- `cover`: imagem em `public/assets/img/projects/` (WebP, ~1600px). `video`: MP4 em `public/assets/video/` (toca no hover; `cover` vira poster). Sem mídia, o card mostra um bloco grafite com o nome do cliente.
+- `featured: true` aparece em "Destaques" na home.
+- `palette`: cores reais da marca (hex). Aparecem na fita que sobe no hover do card de design e no modal.
+- Projeto com `cover` e sem `url` (`hasCaseStudy`) tem página de estudo de caso em `/projeto/:id` (`pages/project.tsx`): voltar, título, resumo, ficha (cliente/ano/categoria/entregas), moodboard grande, paleta e "Próximo projeto" em ciclo (`nextCaseStudy`, testado em `tests/projects.test.ts`). Id inválido volta para `/portfolio`. Se `client === title`, a linha de apoio mostra `tags[0]`.
+- Qualquer outra navegação por clique (`PUSH`, sem `#hash`, fora de `/projeto/`) zera o Lenis no topo na hora e o pausa por 500ms (`INERTIA_GUARD_MS` em `use-smooth-scroll.ts`); sem isso o Lenis continuava indo para a posição da página anterior e o "Ver todos" abria o Portfólio no fim.
+- Navegação entre projetos "acompanha": links de projeto usam `preventScrollReset` e `ProjectPage` chama `scrollToTop()` (Lenis, 1.2s ease-in-out, `lock`+`force` para a inércia da rolagem do mouse/touchpad não cancelar a subida no primeiro clique) só em navegação `PUSH`; voltar/avançar continua restaurando a posição via `ScrollRestoration`.
+- O card inteiro é um link (`<a>`/`<Link>` absoluto `inset-0 z-10` filho do `<article>`). Não usar `after:inset-0` dentro do título: o `heading` tem `will-change: transform`, que vira o limite do pseudo-elemento e deixa só o texto clicável.
+- Originais dos moodboards ficam em `../Portifolio_sixx/` (PNG 1200×900) e são convertidos para WebP em `public/assets/img/projects/`.
+- Projetos de **site**: `cover` é o print da página inteira em 1320px de largura e `coverHiRes` o mesmo em 2640px (capturar com densidade 2x; usados via `srcSet`, a tela 2x baixa o HiRes). Abaixo de 1320px a moldura estica a imagem e o texto serrilha. No card, o hover rola o print (`object-position` top→bottom, 4,5s); na página, o print fica numa moldura de navegador rolável (`data-lenis-prevent`), com `features` em grade e botão "Visitar site" (`liveUrl`, nova aba).
+- Projeto de **motion** com `video` (MP4 H.264 em `public/assets/video/`, `faststart`): no card toca no hover do `<article>` (o link cobre a mídia, então os listeners ficam no card) com barra de progresso real; na página toca em loop (`autoPlay` desligado e `controls` ligados com movimento reduzido). `sixx-logo-3d` é o loop de 12s gravado do `../motion-logo/sixx3d-prata.html` (MediaRecorder no canvas → ffmpeg-static), capa = quadro mais frontal.
+- Atlantis Roleplay fica só em **Sites** (`atlantis-site`, print de rpatlantis.com.br capturado com movimento reduzido). O material gráfico dele não é projeto de design separado (removido da aba Design a pedido): é o campo `graphics: { summary, cover, palette }`, mostrado como subseção "Material gráfico" (`#material-grafico`) na página do site, com botão ao lado do "Visitar site". Moodboard `atlantis-identidade.webp` montado com sharp a partir de `Downloads/atlatis_site/public/assets/img`; o pôster "VIP Woody & Buzz" ficou de fora por usar personagens Disney/Pixar).
+
+## Identidade visual (direção: estúdio editorial, limpo)
+
+Propositalmente **diferente do Atlantis**: nada de caixa-alta condensada, retícula, grão, palavras vazadas, faixa inclinada ou botões cortados.
+
+- Cores (`coresSixx.txt`): `ink #1c1c1c`, `yellow #f4f854`, `white`. Apoio: `night` (fundo), `graphite` (blocos), `mist` (seções claras), `stone`/`ash` (texto secundário em fundo claro/escuro), `line`/`line-dark`.
+- Amarelo é **acento** (CTA, destaque, bloco do símbolo, painel de contato), nunca fundo dominante. Seções alternam escuro / claro.
+- Fontes: títulos **Tungsten Semibold** (arquivo da marca, `public/assets/fonts/tungsten-semibold.ttf`, caixa-alta via `heading` + `heading-xl/lg/md`; `font-synthesis: none` evita negrito falso; `will-change: transform` força antialiasing em escala de cinza, porque no Chrome/Windows o antialiasing subpixel deixa contorno escuro serrilhado na Tungsten em tamanhos grandes), corpo **Geist**, metadados **Geist Mono** (`eyebrow`). Confirmar licença web da Tungsten antes de publicar.
+- Interações inspiradas no postito.com.br, cada uma ligada ao nicho:
+  - Hero: palavra em bloco amarelo inclinado alternando Sites/Design/Motion (`rotating-word`); **construtor de prévia** (`hero-stage` + `home/builder/`): site de exemplo em perspectiva (`browser-mock`) controlado por dois painéis, um de cada lado (grade `300px | site | 320px` no `lg:`, sobrepondo a borda do navegador e girando no scroll via `stage-satellite-*`; no mobile empilham abaixo).
+    - `design-panel`: nome da marca (vira título e URL), paletas prontas, cor de Fundo/Destaque/Texto via seletor nativo, hex ou sliders R/G/B, e selo de contraste WCAG (≥ 4,5:1).
+    - `motion-panel`: timeline (toca em loop, pausa fora da tela; arrastar/teclado pausa e posiciona) + sliders de tamanho do logo, tamanho do título, arredondamento e velocidade + Restaurar.
+    - Trilhas Logo (6→46%), Título (28→52% título, 52→78% botão) e Cards (60→100%, os 3 blocos sobem em sequência) viram `--logo/--title/--cta` e `clamp()` por card em CSS a partir de `--t`. Sem brilho no fundo do site de teste (pedido do cliente). A seção do hero não tem `overflow-x-clip` para não cortar os cards inclinados; o `body` já evita rolagem horizontal. O logo é o isotipo como `mask`, pintado com a cor de destaque.
+    - Estado só em memória (`BuilderConfig` em `builder/config.ts`); cores em `app/lib/color.ts` (testado em `tests/color.test.ts`); loop em `app/hooks/use-timeline.ts`.
+  - Manifesto (01 Propósito, referência `../Ideia_para_parte01.png`): título gigante em Tungsten amarela com brilho que **desfoca** no scroll (foco de câmera, blur em `em`), enquanto o manuscrito branco (**Rock Salt**, `font-hand`) se **escreve** por cima (`clip-path`) e os rabiscos SVG se desenham (`pathLength=1` + `stroke-dashoffset`). Progresso medido no bloco do título (`start .7, end 0`): entra nítido e termina escrito perto do centro da tela.
+  - Serviços: abas com avanço automático (pausa no hover/foco, para ao clicar) e demos reais: responsivo com container queries, troca de paleta, curvas de easing.
+  - Processo: seção fixada (`320vh`) com scroll horizontal + playhead de timeline (só `md:` e `motion-safe:`). O trilho tem folga lateral de meia tela (`px-[calc(50vw-…)]`) para cada card passar pelo centro; `useCenterFocus` escreve `--focus` (0→1) por card conforme a distância ao centro da tela e `process-card` aplica zoom/opacidade e borda amarela (única camada de destaque, sem sombras) no card em foco; fundo do card é `bg-white/[.035]` + `border-white/8` e blur de até 5px nos fora de foco (mesma linguagem da 01). Cada etapa tem um grafite manuscrito (`note` em `STEPS`, Rock Salt + sublinhado amarelo + "+") que se escreve/desenha quando o card chega ao centro (`--focus` > .55).
+  - FAQ: `<details name="faq">` exclusivo, abertura animada.
+  - Cards do portfólio com hover por categoria (site rola no navegador, motion toca timeline, design revela paleta).
+  - Contato ("Bora criar junto?"): painel amarelo em 2 colunas (texto + botões com hover de "lift" | bloco `#141414` com a **logo 3D**). A logo 3D é o motion do cliente na versão **prata** (`../motion-logo/sixx3d-prata.html`, baseada na referência `sixx_3d.png`; as versões metal `index.html`, vidro `vidro.html` e aço com troca de cor `sixx3d.html` foram substituídas a pedido) portado para `app/lib/logo-scene.ts` (three.js **0.160**: contorno do PNG → uma `ExtrudeGeometry` grossa com borda arredondada por peça, afastadas 8% e inclinadas; `MeshStandardMaterial` metálico com textura de arranhões gerada em canvas como `roughnessMap`/`bumpMap`; softboxes atrás da câmera e nas laterais; giro de 4s com cada peça flutuando em fase própria, cor prata fixa `#e8e8e8` sobre fundo preto `#000`, sem troca de cor). `contact/logo-motion.tsx` só importa o three (chunk separado ~127KB gzip) quando o bloco chega a 400px da tela, renderiza só enquanto visível, mostra o isotipo estático antes/sem WebGL e fica parado com `prefers-reduced-motion`. O botão "Gravar loop" do original não foi portado (é ferramenta de exportação).
+- Scroll suave com **Lenis** (`use-smooth-scroll`); `useScrollProgress` escreve `--p` (0→1) no elemento, sem re-render. Tudo respeita `prefers-reduced-motion` (Lenis desliga, sem pin, sem avanço automático).
+- Números de seção em pílula amarela arredondada (`NumberBadge`), número centralizado com `text-box: trim-both cap alphabetic`.
+- Cantos suaves como os hexágonos do logo: `rounded-(--radius-tile)` 28px para blocos, `--radius-media` 20px para mídias, botões em pílula.
+- Botão com badge de seta que gira no hover (`ArrowBadge`), header em pílula flutuante.
+- Breakpoints padrão do Tailwind, mobile-first (`sm: md: lg:`).
+- O blur do header fica numa camada própria: `backdrop-filter` no pai prende o menu mobile `fixed` dentro dele.
+
+## Pendências
+
+- Portfólio só com projetos reais (exemplos removidos)
+- Confirmar email, WhatsApp, Instagram e Behance em `config/site.ts` (valores atuais são placeholders)
+- Domínio e hospedagem (já há fallback SPA para Netlify/Cloudflare, Vercel e Apache)
