@@ -82,3 +82,7 @@ Propositalmente **diferente do Atlantis**: nada de caixa-alta condensada, retíc
 - Portfólio só com projetos reais (exemplos removidos)
 - Confirmar email, WhatsApp, Instagram e Behance em `config/site.ts` (valores atuais são placeholders)
 - Domínio e hospedagem (já há fallback SPA para Netlify/Cloudflare, Vercel e Apache)
+
+## Segurança (cabeçalhos)
+
+Mesmos 5 cabeçalhos em `vercel.json` (Vercel), `public/_headers` (Netlify/Cloudflare) e `public/.htaccess` (Apache, precisa de `mod_headers`): `Content-Security-Policy` (`script-src 'self'`; estilos inline liberados porque o React usa `style=`; fontes só do Google Fonts), `X-Frame-Options: DENY` + `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` e `Permissions-Policy` bloqueando câmera/microfone/localização/pagamento/USB. Sem HSTS (a pedido). Ao adicionar script, iframe, fonte ou mídia de outro domínio, atualizar a CSP nos 3 arquivos.

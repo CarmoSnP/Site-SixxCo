@@ -15,7 +15,7 @@ export function RotatingWord() {
   }, [reduced])
 
   return (
-    <span className="relative inline-grid -rotate-3 place-items-center rounded-[.14em] bg-yellow px-[.16em] py-[.14em] align-middle text-ink [&>span]:[text-box:trim-both_cap_alphabetic] shadow-[0_24px_48px_-16px_rgba(244,248,84,.45)] transition-transform duration-500 ease-spring hover:rotate-0">
+    <span className="relative inline-grid -rotate-3 place-items-center rounded-[.14em] bg-yellow px-[.16em] py-[.14em] align-middle text-ink [&>span]:[text-box:trim-both_cap_alphabetic] transition-transform duration-500 ease-spring hover:rotate-0">
       {WORDS.map((word, i) => (
         <span
           key={word}
