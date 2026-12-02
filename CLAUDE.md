@@ -80,7 +80,7 @@ Propositalmente **diferente do Atlantis**: nada de caixa-alta condensada, retíc
 ## Pendências
 
 - Portfólio só com projetos reais (exemplos removidos)
-- Confirmar email, WhatsApp, Instagram e Behance em `config/site.ts` (valores atuais são placeholders)
+- WhatsApp em `config/site.ts` ainda é placeholder (`wa.me/5500000000000`); email, Instagram e Behance já são reais
 - Domínio e hospedagem (já há fallback SPA para Netlify/Cloudflare, Vercel e Apache)
 
 ## Segurança (cabeçalhos)
