@@ -1,6 +1,7 @@
 // Prototype data for the Streamer pack builder, from abaStreamerSixx/SIXX_Stream_Pack_Editor.html.
-// `unit` prices are set so each plan column sums exactly to its price (350 / 650 / 990 = cap).
-export const MAX_BUDGET = 990
+// `unit` prices are set so each plan column sums exactly to its price (350 / 650 / 990).
+// Any item can go up to MAX_QTY; units beyond a plan are simply charged at `unit`.
+export const MAX_QTY = 10
 
 export interface StreamPlan {
   name: string
@@ -41,8 +42,6 @@ export const SERVICES: StreamItem[] = [
 ]
 
 export type Selection = Record<number, number>
-
-export const maxQty = (item: StreamItem) => item.qty[2]
 
 export function presetFor(planIndex: number): Selection {
   return Object.fromEntries(SERVICES.map(s => [s.id, s.qty[planIndex]]))

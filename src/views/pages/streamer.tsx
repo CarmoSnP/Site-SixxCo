@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { SITE } from '@/app/config/site'
-import { MAX_BUDGET, PLANS, SERVICES, maxQty, packTotal, presetFor, type Selection } from '@/app/content/stream-pack'
+import { MAX_QTY, PLANS, SERVICES, packTotal, presetFor, type Selection } from '@/app/content/stream-pack'
 import { usePageMeta } from '@/app/hooks/use-page-meta'
 import { NumberBadge } from '@/views/components/ui/number-badge'
 
@@ -26,38 +26,38 @@ export function StreamerPage() {
 
   const [qty, setQty] = useState<Selection>({})
   const [activePlan, setActivePlan] = useState<number | null>(null)
-  const [blocked, setBlocked] = useState(false)
   const [cooling, setCooling] = useState(false)
   const [channel, setChannel] = useState('')
   const [handle, setHandle] = useState('')
   const cleanHandle = handle.trim().replace(/^@+/, '')
   const hasChannel = channel.trim() !== '' && cleanHandle !== ''
+  const [triedSend, setTriedSend] = useState(false)
+  const channelRef = useRef<HTMLInputElement>(null)
+  const handleRef = useRef<HTMLInputElement>(null)
+  const missingChannel = triedSend && channel.trim() === ''
+  const missingHandle = triedSend && cleanHandle === ''
+  const inputClass = (missing: boolean) => `rounded-full border bg-white/[.035] px-5 py-3 text-white placeholder:text-ash/60 transition-colors focus:outline-none ${missing ? 'border-yellow ring-2 ring-yellow/30' : 'border-line focus:border-yellow'}`
 
   const total = useMemo(() => packTotal(qty), [qty])
   const selectedCount = SERVICES.reduce((n, s) => n + (qty[s.id] ? 1 : 0), 0)
 
   const applyPlan = (i: number) => {
     if (activePlan === i) { reset(); return } // clicar no plano já selecionado limpa tudo
-    setQty(presetFor(i)); setActivePlan(i); setBlocked(false)
+    setQty(presetFor(i)); setActivePlan(i)
   }
 
   const setItem = (id: number, next: number) => {
-    const candidate = { ...qty, [id]: next }
-    if (packTotal(candidate) > MAX_BUDGET) {
-      setBlocked(true)
-      setTimeout(() => setBlocked(false), 1200)
-      return
-    }
-    setQty(candidate)
+    setQty({ ...qty, [id]: next })
     setActivePlan(null)
   }
 
-  const reset = () => { setQty({}); setActivePlan(null); setBlocked(false) }
+  const reset = () => { setQty({}); setActivePlan(null) }
 
-  const tier = total === 0 ? 'Monte seu pacote' : total <= 350 ? 'Nível Starter' : total <= 650 ? 'Nível Pro' : 'Nível Full'
+  const full = PLANS[2].price
+  const tier = total === 0 ? 'Monte seu pacote' : total <= 350 ? 'Nível Starter' : total <= 650 ? 'Nível Pro' : total <= full ? 'Nível Full' : `Full + ${brl(total - full)} em extras`
 
   const mailtoHref = () => {
-    const lines = SERVICES.filter(s => qty[s.id]).map(s => `- ${s.name}${maxQty(s) > 1 ? ` (x${qty[s.id]})` : ''} — ${brl(s.unit * qty[s.id])}`)
+    const lines = SERVICES.filter(s => qty[s.id]).map(s => `- ${s.name} (x${qty[s.id]}) — ${brl(s.unit * qty[s.id])}`)
     const subject = `Stream Pack — ${channel.trim()} (@${cleanHandle}) — ${brl(total)}`
     const body = `Olá, Sixx!\n\nCanal: ${channel.trim()}\n@: @${cleanHandle}\n\nMontei meu Stream Pack:\n${lines.join('\n')}\n\nTotal: ${brl(total)}`
     return `mailto:${SITE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -65,7 +65,14 @@ export function StreamerPage() {
 
   // anti-flood: só abre o cliente de e-mail uma vez a cada 15s
   const sendEmail = () => {
-    if (cooling || !total || !hasChannel) return
+    if (cooling || !total) return
+    if (!hasChannel) {
+      setTriedSend(true)
+      const empty = channel.trim() === '' ? channelRef.current : handleRef.current
+      empty?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      empty?.focus({ preventScroll: true })
+      return
+    }
     window.location.href = mailtoHref()
     setCooling(true)
     setTimeout(() => setCooling(false), 15000)
@@ -80,7 +87,7 @@ export function StreamerPage() {
           <span className="eyebrow mb-6 text-ash"><NumberBadge label="∞" />Stream Pack · Twitch & Kick</span>
           <h1 className="heading heading-xl mb-6">Monte a cara<br />da sua live</h1>
           <p className="max-w-xl text-lg leading-relaxed text-white/80">
-            Escolha um pacote pronto ou selecione item por item. O valor vai somando em tempo real, até o teto de {brl(MAX_BUDGET)} do plano Full.
+            Escolha um pacote pronto ou selecione item por item, até {MAX_QTY} de cada. O valor vai somando em tempo real, e o que passar do pacote é cobrado à parte.
           </p>
         </div>
       </header>
@@ -114,24 +121,30 @@ export function StreamerPage() {
           <label className="flex flex-col gap-2">
             <span className="pl-5 text-sm text-ash">Nome do canal</span>
             <input
+              ref={channelRef}
+              aria-invalid={missingChannel}
               value={channel}
               onChange={e => setChannel(e.target.value)}
               maxLength={60}
               placeholder="Ex.: Sixx Gaming"
-              className="rounded-full border border-line bg-white/[.035] px-5 py-3 text-white placeholder:text-ash/60 focus:border-yellow focus:outline-none"
+              className={inputClass(missingChannel)}
             />
+            {missingChannel && <span className="pl-5 font-mono text-xs text-yellow">Informe o nome do canal</span>}
           </label>
           <label className="flex flex-col gap-2">
             <span className="pl-5 text-sm text-ash">@ do canal</span>
             <input
+              ref={handleRef}
+              aria-invalid={missingHandle}
               value={handle}
               onChange={e => setHandle(e.target.value)}
               maxLength={40}
               placeholder="@seucanal"
               autoCapitalize="none"
               spellCheck={false}
-              className="rounded-full border border-line bg-white/[.035] px-5 py-3 text-white placeholder:text-ash/60 focus:border-yellow focus:outline-none"
+              className={inputClass(missingHandle)}
             />
+            {missingHandle && <span className="pl-5 font-mono text-xs text-yellow">Informe o @ do canal</span>}
           </label>
         </div>
       </section>
@@ -140,15 +153,14 @@ export function StreamerPage() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[11px] tracking-[.14em] text-ash uppercase">{tier} · {selectedCount} {selectedCount === 1 ? 'item' : 'itens'}</span>
-            <p className={`heading text-5xl whitespace-nowrap transition-colors ${blocked ? 'text-red-400' : 'text-white'}`}>{brl(total)} <span className="text-2xl text-ash">/ {brl(MAX_BUDGET)}</span></p>
+            <p className="heading text-5xl whitespace-nowrap text-white">{brl(total)}</p>
           </div>
           <div className="flex items-center gap-3">
             <button type="button" onClick={reset} className="rounded-full px-4 py-2 text-sm text-ash transition-colors hover:text-white">Limpar</button>
             <button
               type="button"
               onClick={sendEmail}
-              disabled={!total || cooling || !hasChannel}
-              title={hasChannel ? undefined : 'Preencha o nome e o @ do canal'}
+              disabled={!total || cooling}
               className="inline-flex min-h-12 items-center justify-center rounded-full bg-yellow px-6 text-[15px] font-medium text-ink transition-colors duration-300 hover:bg-yellow-soft disabled:opacity-40"
             >
               {cooling ? 'E-mail aberto ✓' : 'Enviar por e-mail'}
@@ -156,10 +168,14 @@ export function StreamerPage() {
           </div>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-night">
-          <div className="h-full rounded-full bg-yellow transition-[width] duration-300" style={{ width: `${(total / MAX_BUDGET) * 100}%` }} />
+          <div className="h-full rounded-full bg-yellow transition-[width] duration-300" style={{ width: `${Math.min(100, (total / full) * 100)}%` }} />
         </div>
-        {total > 0 && !hasChannel && <p className="mt-3 font-mono text-xs text-ash">Preencha o nome e o @ do canal para enviar.</p>}
-        {blocked && <p className="mt-3 font-mono text-xs text-red-400">Isso passaria do teto de {brl(MAX_BUDGET)} (plano Full). Tire algum item para incluir esse.</p>}
+        {(missingChannel || missingHandle) && (
+          <p role="alert" className="mt-4 flex items-center gap-3 rounded-full border border-yellow/40 bg-yellow/10 py-2 pr-4 pl-2 text-sm text-white">
+            <span aria-hidden className="grid size-6 flex-none place-items-center rounded-full bg-yellow font-mono text-xs font-medium text-ink">!</span>
+            Preencha {missingChannel && missingHandle ? 'o nome e o @' : missingChannel ? 'o nome' : 'o @'} do canal para enviar o pedido.
+          </p>
+        )}
       </div>
 
       <section aria-labelledby="itens-title" className="mb-10">
@@ -167,26 +183,14 @@ export function StreamerPage() {
         <ul className="overflow-hidden rounded-(--radius-media) border border-line">
           {SERVICES.map((s, i) => {
             const n = qty[s.id] ?? 0
-            const max = maxQty(s)
             return (
               <li key={s.id} className={`flex flex-wrap items-center gap-4 px-4 py-4 md:px-6 ${i % 2 ? 'bg-white/[.02]' : ''} ${n ? 'bg-yellow/[.06]' : ''}`}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-white">{s.name}</p>
-                  <p className="font-mono text-xs text-ash">{brl(s.unit)}{max > 1 ? ' / un.' : ''}{max > 1 ? ` · até ${max}` : ''}</p>
+                  <p className="font-mono text-xs text-ash">{brl(s.unit)} / un. · até {MAX_QTY}</p>
                 </div>
                 {n > 0 && <span className="font-mono text-sm text-yellow tabular-nums">{brl(s.unit * n)}</span>}
-                {max > 1
-                  ? <Stepper value={n} max={max} onChange={v => setItem(s.id, v)} />
-                  : (
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={n > 0}
-                      aria-label={s.name}
-                      onClick={() => setItem(s.id, n ? 0 : 1)}
-                      className={`grid size-8 place-items-center rounded-full border transition-colors ${n ? 'border-yellow bg-yellow text-ink' : 'border-line text-transparent hover:border-white/40'}`}
-                    >✓</button>
-                  )}
+                <Stepper value={n} max={MAX_QTY} onChange={v => setItem(s.id, v)} />
               </li>
             )
           })}
