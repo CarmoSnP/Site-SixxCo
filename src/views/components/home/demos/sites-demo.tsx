@@ -1,18 +1,21 @@
 import { useState } from 'react'
+import { useI18n } from '@/app/i18n/i18n'
 import { cn } from '@/app/lib/cn'
 
 const DEVICES = [
-  { id: 'desktop', label: 'Desktop', width: '100%' },
-  { id: 'tablet', label: 'Tablet', width: '66%' },
-  { id: 'mobile', label: 'Celular', width: '38%' },
-]
+  { id: 'desktop', width: '100%' },
+  { id: 'tablet', width: '66%' },
+  { id: 'mobile', width: '38%' },
+] as const
 
 export function SitesDemo() {
-  const [device, setDevice] = useState(DEVICES[0])
+  const { t } = useI18n()
+  const text = t.services.sitesDemo
+  const [device, setDevice] = useState<typeof DEVICES[number]>(DEVICES[0])
 
   return (
     <div className="flex h-full flex-col gap-5">
-      <div className="inline-flex self-start rounded-full bg-ink p-1" role="group" aria-label="Ver o site em">
+      <div className="inline-flex self-start rounded-full bg-ink p-1" role="group" aria-label={text.label}>
         {DEVICES.map(d => (
           <button
             key={d.id}
@@ -21,7 +24,7 @@ export function SitesDemo() {
             onClick={() => setDevice(d)}
             className="min-h-10 rounded-full px-4 text-sm text-ash transition-colors duration-300 hover:text-white aria-pressed:bg-yellow aria-pressed:text-ink"
           >
-            {d.label}
+            {text.devices[d.id]}
           </button>
         ))}
       </div>
@@ -43,7 +46,7 @@ export function SitesDemo() {
           </div>
           <div className="grid gap-4 p-4 @lg:grid-cols-2 @lg:items-center">
             <div className="grid gap-2">
-              <span className="heading text-3xl text-ink @lg:text-5xl">Seu site<br />em toda tela</span>
+              <span className="heading text-3xl text-ink @lg:text-5xl">{text.mockTitle[0]}<br />{text.mockTitle[1]}</span>
               <span className="h-2 w-4/5 rounded-full bg-ink/10" />
               <span className="mt-1 h-8 w-24 rounded-full bg-yellow" />
             </div>

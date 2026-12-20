@@ -1,8 +1,7 @@
 import { useRef, type CSSProperties } from 'react'
 import { useScrollProgress } from '@/app/hooks/use-scroll-progress'
+import { useI18n } from '@/app/i18n/i18n'
 import { NumberBadge } from '@/views/components/ui/number-badge'
-
-const LINES = ['Ideias que', 'viram marcas', 'que ninguém', 'esquece.']
 
 const FOCUS = 'clamp(0, calc((var(--p) - .15) / .35), 1)'
 const WRITE = 'clamp(0, calc((var(--p) - .3) / .45), 1)'
@@ -15,13 +14,14 @@ const draw = (delay: number) => ({
 export function Manifesto() {
   const ref = useRef<HTMLDivElement>(null)
   useScrollProgress(ref, { start: 0.7, end: 0 })
+  const { t } = useI18n()
 
   return (
     <section className="relative overflow-hidden bg-ink py-[clamp(96px,12vw,176px)]" aria-labelledby="manifesto-title">
       <div className="page">
         <span className="eyebrow mb-12 text-ash">
           <NumberBadge label="01" />
-          Propósito
+          {t.manifesto.eyebrow}
         </span>
 
         <div ref={ref} className="relative grid place-items-center">
@@ -30,7 +30,7 @@ export function Manifesto() {
             className="heading text-center text-[clamp(72px,13vw,210px)] text-yellow [text-shadow:0_0_40px_rgba(244,248,84,.35)]"
             style={{ filter: `blur(calc(${FOCUS} * .038em))`, opacity: `calc(1 - ${FOCUS} * .25)` } as CSSProperties}
           >
-            {LINES.map(line => <span key={line} className="block">{line}</span>)}
+            {t.manifesto.lines.map(line => <span key={line} className="block">{line}</span>)}
           </h2>
 
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
@@ -40,7 +40,7 @@ export function Manifesto() {
                 style={{ clipPath: `inset(-20% calc((1 - ${WRITE}) * 100%) -20% 0)` } as CSSProperties}
               >
                 Sixx Co.<br />
-                <span className="ml-[1.5em]">sites, design <span className="relative">&amp; motion</span></span>
+                <span className="ml-[1.5em]">{t.manifesto.handLine} <span className="relative">{t.manifesto.handAmp}</span></span>
               </p>
 
               <svg className="absolute -bottom-[14%] left-[30%] h-[22%] w-[68%] overflow-visible" viewBox="0 0 300 30" fill="none" aria-hidden="true">
@@ -67,7 +67,7 @@ export function Manifesto() {
         <div className="mt-20 grid items-end gap-10 md:grid-cols-[auto_1fr]">
           <img className="w-24" src="/assets/img/mark.webp" alt="" width={1000} height={871} loading="lazy" />
           <p className="max-w-lg text-lg leading-relaxed text-ash md:justify-self-end">
-            A Sixx Co. une site, identidade e movimento num mesmo olhar. Assim sua marca fala a mesma língua em todo lugar onde aparece.
+            {t.manifesto.body}
           </p>
         </div>
       </div>

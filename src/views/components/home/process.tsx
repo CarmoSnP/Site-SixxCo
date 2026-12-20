@@ -1,13 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import { useScrollProgress } from '@/app/hooks/use-scroll-progress'
+import { useI18n } from '@/app/i18n/i18n'
 import { NumberBadge } from '@/views/components/ui/number-badge'
-
-const STEPS = [
-  { title: 'Briefing', text: 'Entendemos seu negócio, seu público e o que o projeto precisa entregar.', time: '00:01', note: 'ouvir primeiro!' },
-  { title: 'Conceito', text: 'Definimos a direção visual e apresentamos a proposta antes de produzir.', time: '00:02', note: 'a ideia certa' },
-  { title: 'Produção', text: 'Criamos e refinamos com você, com rodadas de ajuste combinadas.', time: '00:03', note: 'mão na massa' },
-  { title: 'Entrega', text: 'Arquivos finais, site no ar e suporte para os próximos passos.', time: '00:04', note: 'no ar!' },
-]
 
 const WRITE = 'clamp(0, calc((var(--focus, 0) - .55) / .35), 1)'
 
@@ -66,31 +60,33 @@ export function Process() {
   const listRef = useRef<HTMLOListElement>(null)
   useScrollProgress(ref, { pinned: true })
   useCenterFocus(listRef)
+  const { t } = useI18n()
+  const steps = t.process.steps
 
   return (
     <section ref={ref} className="bg-night md:motion-safe:h-[320vh]" aria-labelledby="processo-title">
       <div className="flex flex-col justify-center py-[clamp(96px,12vw,176px)] md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-svh md:motion-safe:overflow-hidden md:motion-safe:pt-24 md:motion-safe:pb-4">
         <div className="page mb-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <span className="eyebrow mb-6 text-ash"><NumberBadge label="04" />Processo</span>
-            <h2 id="processo-title" className="heading heading-lg md:motion-safe:text-[clamp(56px,6.5vw,104px)]">Do briefing<br />ao play.</h2>
+            <span className="eyebrow mb-6 text-ash"><NumberBadge label="04" />{t.process.eyebrow}</span>
+            <h2 id="processo-title" className="heading heading-lg md:motion-safe:text-[clamp(56px,6.5vw,104px)]">{t.process.title[0]}<br />{t.process.title[1]}</h2>
           </div>
-          <p className="max-w-sm text-ash">Cada projeto segue a mesma timeline. Você sabe em que etapa estamos e o que vem a seguir.</p>
+          <p className="max-w-sm text-ash">{t.process.lead}</p>
         </div>
 
         <ol
           ref={listRef}
           className="page grid gap-x-4 gap-y-14 pt-6 sm:grid-cols-2 md:motion-safe:m-0 md:motion-safe:flex md:motion-safe:w-max md:motion-safe:gap-6 md:motion-safe:px-[calc(50vw-min(260px,34vw))] md:motion-safe:py-8 md:motion-safe:process-track"
         >
-          {STEPS.map((step, i) => (
+          {steps.map((step, i) => (
             <li
-              key={step.title}
+              key={i}
               className="relative flex min-h-72 flex-col justify-between rounded-(--radius-tile) border border-white/8 bg-white/[.035] p-8 md:motion-safe:min-h-80 md:motion-safe:w-[min(520px,68vw)] md:motion-safe:process-card"
             >
               <Graffiti note={step.note} />
               <div className="flex items-center justify-between font-mono text-xs text-ash">
-                <span>Etapa 0{i + 1}</span>
-                <span className="text-yellow">{step.time}</span>
+                <span>{t.process.step(i + 1)}</span>
+                <span className="text-yellow">00:0{i + 1}</span>
               </div>
               <div>
                 <h3 className="heading mb-3 text-[clamp(48px,5.5vw,84px)]">{step.title}</h3>
@@ -102,11 +98,11 @@ export function Process() {
 
         <div className="page relative mt-6 hidden h-10 md:motion-safe:block" aria-hidden="true">
           <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/8" />
-          {STEPS.map((step, i) => (
+          {steps.map((_, i) => (
             <span
-              key={step.time}
+              key={i}
               className="absolute top-1/2 size-3 -translate-1/2 rotate-45 rounded-[3px] bg-white/25"
-              style={{ left: `${(i / (STEPS.length - 1)) * 100}%` }}
+              style={{ left: `${(i / (steps.length - 1)) * 100}%` }}
             />
           ))}
           <span className="process-playhead absolute inset-y-0 w-0.5 -translate-x-1/2 rounded bg-yellow">

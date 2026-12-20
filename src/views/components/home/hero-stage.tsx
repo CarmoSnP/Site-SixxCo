@@ -3,12 +3,14 @@ import { useInView } from '@/app/hooks/use-in-view'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { useScrollProgress } from '@/app/hooks/use-scroll-progress'
 import { useTimeline } from '@/app/hooks/use-timeline'
+import { useI18n } from '@/app/i18n/i18n'
 import { BrowserMock } from './builder/browser-mock'
 import { BASE_DURATION_MS, DEFAULT_CONFIG, type BuilderConfig } from './builder/config'
 import { DesignPanel } from './builder/design-panel'
 import { MotionPanel } from './builder/motion-panel'
 
 export function HeroStage() {
+  const title = useI18n().t.builder.title // `t` below is the timeline progress
   const ref = useRef<HTMLElement>(null)
   const reduced = useReducedMotion()
   const inView = useInView(ref, { once: false })
@@ -22,7 +24,7 @@ export function HeroStage() {
   return (
     <section ref={ref} className="relative mt-20" aria-labelledby="builder-title">
       <h2 id="builder-title" className="mx-auto mb-8 w-fit rounded-full border border-line px-4 py-2 text-center font-mono text-xs tracking-[.08em] text-white uppercase">
-        Teste ao vivo · monte uma prévia do seu site
+        {title}
       </h2>
 
       <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)_320px] lg:items-start lg:gap-0">

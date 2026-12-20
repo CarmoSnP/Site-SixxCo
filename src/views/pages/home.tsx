@@ -1,3 +1,4 @@
+import { useI18n } from '@/app/i18n/i18n'
 import { usePageMeta } from '@/app/hooks/use-page-meta'
 import { Faq } from '@/views/components/home/faq'
 import { FeaturedWork } from '@/views/components/home/featured-work'
@@ -7,10 +8,8 @@ import { Process } from '@/views/components/home/process'
 import { ServicesExplorer } from '@/views/components/home/services-explorer'
 
 export function HomePage() {
-  usePageMeta({
-    title: 'Sixx Co. — Sites, design e motion',
-    description: 'Sixx Co.: estúdio de sites, design e motion. Conheça os projetos que criamos para nossos clientes.',
-  })
+  const { t } = useI18n()
+  usePageMeta({ title: t.home.metaTitle, description: t.home.metaDescription })
 
   return (
     <>

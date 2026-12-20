@@ -1,10 +1,13 @@
 import type { CSSProperties } from 'react'
+import { useI18n } from '@/app/i18n/i18n'
 import { readableOn } from '@/app/lib/color'
 import { slugify, type BuilderConfig } from './config'
 
 const MARK_MASK = 'url(/assets/img/mark.webp) center / contain no-repeat'
 
 export function BrowserMock({ t, config }: { t: number, config: BuilderConfig }) {
+  const mock = useI18n().t.builder.mock
+  const name = config.name.trim() || mock.defaultName
   const { bg, accent, fg } = config.colors
   const soft = (amount: number) => `color-mix(in srgb, ${fg} ${amount}%, transparent)`
   const radius = `${config.radius}px`
@@ -23,7 +26,7 @@ export function BrowserMock({ t, config }: { t: number, config: BuilderConfig })
       <div className="flex items-center gap-2 border-b px-5 py-4" style={{ borderColor: soft(12) }}>
         {[0, 1, 2].map(i => <span key={i} className="size-3 rounded-full" style={{ background: soft(18) }} />)}
         <span className="mx-auto max-w-[60%] truncate rounded-full px-6 py-1.5 font-mono text-xs" style={{ background: soft(8) }}>
-          {slugify(config.name)}.com.br
+          {slugify(name) || slugify(mock.defaultName)}{mock.domain}
         </span>
       </div>
 
@@ -38,7 +41,7 @@ export function BrowserMock({ t, config }: { t: number, config: BuilderConfig })
               translate: '0 calc((1 - var(--title)) * 32px)',
             } as CSSProperties}
           >
-            {config.name || 'Sua marca'}<br />no ar.
+            {name}<br />{mock.onAir}
           </span>
           <span className="h-2.5 w-4/5 rounded-full" style={{ background: soft(14), opacity: 'var(--cta)' } as CSSProperties} />
           <span className="h-2.5 w-3/5 rounded-full" style={{ background: soft(14), opacity: 'var(--cta)' } as CSSProperties} />
@@ -46,7 +49,7 @@ export function BrowserMock({ t, config }: { t: number, config: BuilderConfig })
             className="mt-2 grid h-11 w-36 origin-left place-items-center text-sm font-medium transition-[border-radius] duration-300"
             style={{ background: accent, color: readableOn(accent), borderRadius: radius, opacity: 'var(--cta)', scale: 'calc(.7 + var(--cta) * .3)' } as CSSProperties}
           >
-            Começar
+            {mock.cta}
           </span>
         </div>
 

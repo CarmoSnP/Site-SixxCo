@@ -1,14 +1,16 @@
+import { useI18n } from '@/app/i18n/i18n'
 import type { Project } from '@/app/types/project'
 import { Button } from '@/views/components/ui/button'
 import { Reveal } from '@/views/components/ui/reveal'
 import { ProjectCard } from './project-card'
 
 export function ProjectGrid({ projects }: { projects: Project[] }) {
+  const { t } = useI18n()
   if (projects.length === 0) {
     return (
       <div className="flex flex-col items-start gap-6 rounded-(--radius-tile) border border-dashed border-white/20 p-10">
-        <p className="heading heading-md">Novos projetos chegando por aqui.</p>
-        <Button to="/portfolio" variant="outline" arrow>Ver todos os projetos</Button>
+        <p className="heading heading-md">{t.portfolio.empty}</p>
+        <Button to="/portfolio" variant="outline" arrow>{t.portfolio.viewAllProjects}</Button>
       </div>
     )
   }

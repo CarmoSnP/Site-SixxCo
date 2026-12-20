@@ -1,18 +1,20 @@
 import { NavLink } from 'react-router'
 import { PROJECTS } from '@/app/content/projects'
+import { useI18n } from '@/app/i18n/i18n'
 import { cn } from '@/app/lib/cn'
 import { CATEGORIES, countByCategory } from '@/app/services/projects'
 
-const TABS = [
-  { to: '/portfolio', label: 'Todos', count: PROJECTS.length },
-  ...CATEGORIES.map(c => ({ to: `/portfolio/${c.value}`, label: c.label, count: countByCategory(PROJECTS, c.value) })),
-]
-
 export function CategoryTabs() {
+  const { t } = useI18n()
+  const tabs = [
+    { to: '/portfolio', label: t.portfolio.all, count: PROJECTS.length },
+    ...CATEGORIES.map(c => ({ to: `/portfolio/${c}`, label: t.categories[c].label, count: countByCategory(PROJECTS, c) })),
+  ]
+
   return (
-    <nav className="mb-12 max-w-full overflow-x-auto" aria-label="Categorias do portfólio">
+    <nav className="mb-12 max-w-full overflow-x-auto" aria-label={t.portfolio.tabsLabel}>
       <div className="inline-flex gap-1 rounded-full bg-graphite p-1">
-        {TABS.map(tab => (
+        {tabs.map(tab => (
           <NavLink
             key={tab.to}
             to={tab.to}

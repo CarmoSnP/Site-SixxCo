@@ -4,15 +4,17 @@ import { PROJECTS } from '@/app/content/projects'
 import { usePageMeta } from '@/app/hooks/use-page-meta'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { scrollToTop } from '@/app/hooks/use-smooth-scroll'
-import { categoryLabel, hasCaseStudy, nextCaseStudy } from '@/app/services/projects'
+import { useI18n } from '@/app/i18n/i18n'
+import { projectText } from '@/app/i18n/pt'
+import { hasCaseStudy, nextCaseStudy } from '@/app/services/projects'
 import { ArrowBadge, ArrowIcon } from '@/views/components/ui/arrow-icon'
 import { Button } from '@/views/components/ui/button'
 import { Reveal } from '@/views/components/ui/reveal'
 
-function PaletteList({ colors, titleId }: { colors: string[], titleId: string }) {
+function PaletteList({ colors, title, titleId }: { colors: string[], title: string, titleId: string }) {
   return (
     <Reveal as="section" className="mt-16" aria-labelledby={titleId}>
-      <h2 id={titleId} className="mb-6 font-mono text-xs tracking-[.08em] text-ash uppercase">Paleta da marca</h2>
+      <h2 id={titleId} className="mb-6 font-mono text-xs tracking-[.08em] text-ash uppercase">{title}</h2>
       <ul className="grid grid-cols-2 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
         {colors.map(color => (
           <li key={color} className="overflow-hidden rounded-(--radius-media) ring-1 ring-line">
@@ -26,8 +28,10 @@ function PaletteList({ colors, titleId }: { colors: string[], titleId: string })
 }
 
 export function ProjectPage() {
+  const { t } = useI18n()
   const { id } = useParams()
   const project = PROJECTS.find(p => p.id === id)
+  const text = project && projectText(t, project.id)
   const navigationType = useNavigationType()
   const reduced = useReducedMotion()
 
@@ -36,19 +40,21 @@ export function ProjectPage() {
   }, [id, navigationType])
 
   usePageMeta({
-    title: project ? `${project.title} — Sixx Co.` : 'Projeto — Sixx Co.',
-    description: project?.summary ?? 'Projeto da Sixx Co.',
+    title: `${project?.title ?? t.project.fallbackTitle} — Sixx Co.`,
+    description: text?.summary ?? t.project.fallbackDescription,
   })
 
-  if (!project || !hasCaseStudy(project)) return <Navigate to="/portfolio" replace />
+  if (!project || !text || !hasCaseStudy(project)) return <Navigate to="/portfolio" replace />
 
-  const { title, client, category, year, summary, tags = [], cover, video, palette = [], features = [], liveUrl, graphics } = project
+  const { title, client, category, year, cover, video, palette = [], liveUrl, graphics } = project
+  const { summary, tags, features = [] } = text
+  const categoryLabel = t.categories[category].label
   const next = nextCaseStudy(PROJECTS, project.id)
   const facts = [
-    { label: 'Cliente', value: client },
-    { label: 'Ano', value: String(year) },
-    { label: 'Categoria', value: categoryLabel(category) },
-    { label: 'Entregas', value: tags.join(', ') },
+    { label: t.project.facts.client, value: client },
+    { label: t.project.facts.year, value: String(year) },
+    { label: t.project.facts.category, value: categoryLabel },
+    { label: t.project.facts.deliverables, value: tags.join(', ') },
   ]
 
   return (
@@ -58,20 +64,20 @@ export function ProjectPage() {
         className="group mb-10 inline-flex items-center gap-2 text-sm text-ash transition-colors hover:text-white"
       >
         <ArrowIcon className="-rotate-135 transition-transform duration-300 group-hover:-translate-x-1" />
-        Voltar ao portfólio
+        {t.project.back}
       </Link>
 
       <header className="mb-12 grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
         <div>
-          <span className="mb-6 inline-block rounded-full bg-white/8 px-3 py-1.5 text-xs">{categoryLabel(category)} · {year}</span>
+          <span className="mb-6 inline-block rounded-full bg-white/8 px-3 py-1.5 text-xs">{categoryLabel} · {year}</span>
           <h1 className="heading heading-xl">{title}</h1>
         </div>
         <div className="flex max-w-md flex-col items-start gap-6">
           <p className="text-lg leading-relaxed text-white/80">{summary}</p>
           {(liveUrl || graphics) && (
             <div className="flex flex-wrap gap-3">
-              {liveUrl && <Button href={liveUrl} external arrow>Visitar site</Button>}
-              {graphics && <Button href="#material-grafico" variant="outline">Material gráfico</Button>}
+              {liveUrl && <Button href={liveUrl} external arrow>{t.project.visitSite}</Button>}
+              {graphics && <Button href="#material-grafico" variant="outline">{t.project.graphics}</Button>}
             </div>
           )}
         </div>
@@ -94,19 +100,19 @@ export function ProjectPage() {
                 {[0, 1, 2].map(i => <span key={i} className="size-3 rounded-full bg-white/15" />)}
                 <span className="mx-auto truncate rounded-full bg-white/6 px-6 py-1.5 font-mono text-xs text-ash">{liveUrl?.replace(/^https?:\/\/|\/$/g, '')}</span>
               </div>
-              <div className="h-[min(78svh,760px)] overflow-y-auto overscroll-contain" data-lenis-prevent="" tabIndex={0} aria-label={`Prévia do site ${title}, role para navegar`}>
+              <div className="h-[min(78svh,760px)] overflow-y-auto overscroll-contain" data-lenis-prevent="" tabIndex={0} aria-label={t.project.previewLabel(title)}>
                 <img
                   className="w-full"
                   src={cover}
                   srcSet={project.coverHiRes ? `${cover} 1320w, ${project.coverHiRes} 2640w` : undefined}
                   sizes="(min-width: 1400px) 1320px, 100vw"
-                  alt={`Página inicial do site ${title}`}
+                  alt={t.project.homeAlt(title)}
                   width={1320}
                   height={3908}
                   fetchPriority="high"
                 />
               </div>
-              <figcaption className="border-t border-line px-5 py-3 text-xs text-ash">Role dentro da janela para navegar pela página inicial.</figcaption>
+              <figcaption className="border-t border-line px-5 py-3 text-xs text-ash">{t.project.previewCaption}</figcaption>
             </figure>
           )
           : video
@@ -120,15 +126,15 @@ export function ProjectPage() {
                 playsInline
                 autoPlay={!reduced}
                 controls
-                aria-label={`Vídeo do projeto ${title}`}
+                aria-label={t.project.videoLabel(title)}
               />
             )
-            : <img className="w-full rounded-(--radius-tile)" src={cover} alt={`Moodboard ${title}`} width={1200} height={900} fetchPriority="high" />}
+            : <img className="w-full rounded-(--radius-tile)" src={cover} alt={t.project.moodboardAlt(title)} width={1200} height={900} fetchPriority="high" />}
       </Reveal>
 
       {features.length > 0 && (
         <section className="mt-16" aria-labelledby="recursos-title">
-          <h2 id="recursos-title" className="mb-6 font-mono text-xs tracking-[.08em] text-ash uppercase">Características</h2>
+          <h2 id="recursos-title" className="mb-6 font-mono text-xs tracking-[.08em] text-ash uppercase">{t.project.features}</h2>
           <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {features.map((feature, i) => (
               <Reveal as="li" key={feature.title} delay={((i % 3) + 1) as 1 | 2 | 3} className="flex flex-col gap-4 rounded-(--radius-media) border border-white/8 bg-white/[.035] p-6">
@@ -145,19 +151,19 @@ export function ProjectPage() {
         <section id="material-grafico" className="mt-20 scroll-mt-28" aria-labelledby="material-title">
           <div className="mb-8 grid gap-6 border-t border-line pt-10 lg:grid-cols-[1.4fr_1fr] lg:items-end">
             <div>
-              <span className="mb-4 block font-mono text-xs tracking-[.08em] text-ash uppercase">Do site para as redes</span>
-              <h2 id="material-title" className="heading heading-lg">Material gráfico</h2>
+              <span className="mb-4 block font-mono text-xs tracking-[.08em] text-ash uppercase">{t.project.graphicsEyebrow}</span>
+              <h2 id="material-title" className="heading heading-lg">{t.project.graphics}</h2>
             </div>
-            <p className="max-w-md text-lg leading-relaxed text-white/80">{graphics.summary}</p>
+            <p className="max-w-md text-lg leading-relaxed text-white/80">{text.graphics}</p>
           </div>
           <Reveal>
-            <img className="w-full rounded-(--radius-tile)" src={graphics.cover} alt={`Material gráfico de ${title}`} width={1200} height={900} loading="lazy" />
+            <img className="w-full rounded-(--radius-tile)" src={graphics.cover} alt={t.project.graphicsAlt(title)} width={1200} height={900} loading="lazy" />
           </Reveal>
-          {graphics.palette && <PaletteList colors={graphics.palette} titleId="material-paleta" />}
+          {graphics.palette && <PaletteList colors={graphics.palette} title={t.project.palette} titleId="material-paleta" />}
         </section>
       )}
 
-      {palette.length > 0 && <PaletteList colors={palette} titleId="paleta-title" />}
+      {palette.length > 0 && <PaletteList colors={palette} title={t.project.palette} titleId="paleta-title" />}
 
       {next && (
         <Link
@@ -167,7 +173,7 @@ export function ProjectPage() {
         >
           <img className="aspect-4/3 w-full rounded-[calc(var(--radius-tile)-10px)] object-cover object-top" src={next.cover} alt="" width={1200} height={900} loading="lazy" />
           <div className="px-3 md:px-0">
-            <span className="mb-2 block font-mono text-[11px] tracking-[.08em] text-ash uppercase">Próximo projeto · {categoryLabel(next.category)}</span>
+            <span className="mb-2 block font-mono text-[11px] tracking-[.08em] text-ash uppercase">{t.project.next} · {t.categories[next.category].label}</span>
             <span className="heading heading-md">{next.title}</span>
           </div>
           <ArrowBadge className="mx-3 mb-3 bg-yellow text-ink md:m-0" />

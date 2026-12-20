@@ -1,13 +1,16 @@
 import { useState } from 'react'
+import { useI18n } from '@/app/i18n/i18n'
 
 const EASINGS = [
-  { id: 'linear', label: 'Linear', points: [0, 0, 1, 1] },
-  { id: 'ease-out', label: 'Suave', points: [0.22, 1, 0.36, 1] },
-  { id: 'spring', label: 'Elástico', points: [0.34, 1.56, 0.64, 1] },
-]
+  { id: 'linear', points: [0, 0, 1, 1] },
+  { id: 'easeOut', points: [0.22, 1, 0.36, 1] },
+  { id: 'spring', points: [0.34, 1.56, 0.64, 1] },
+] as const
 
 export function MotionDemo() {
-  const [easing, setEasing] = useState(EASINGS[1])
+  const { t } = useI18n()
+  const text = t.services.motionDemo
+  const [easing, setEasing] = useState<typeof EASINGS[number]>(EASINGS[1])
   const [atEnd, setAtEnd] = useState(false)
   const [x1, y1, x2, y2] = easing.points
   const curve = `M0,100 C${x1 * 100},${100 - y1 * 100} ${x2 * 100},${100 - y2 * 100} 100,0`
@@ -15,7 +18,7 @@ export function MotionDemo() {
   return (
     <div className="flex h-full flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full bg-ink p-1" role="group" aria-label="Curva de animação">
+        <div className="inline-flex rounded-full bg-ink p-1" role="group" aria-label={text.curve}>
           {EASINGS.map(e => (
             <button
               key={e.id}
@@ -24,7 +27,7 @@ export function MotionDemo() {
               onClick={() => setEasing(e)}
               className="min-h-10 rounded-full px-4 text-sm text-ash transition-colors duration-300 hover:text-white aria-pressed:bg-yellow aria-pressed:text-ink"
             >
-              {e.label}
+              {text.easings[e.id]}
             </button>
           ))}
         </div>
@@ -34,7 +37,7 @@ export function MotionDemo() {
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm text-white transition-colors duration-300 hover:bg-graphite"
         >
           <svg className="size-3 fill-yellow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.5v9l8-4.5z" /></svg>
-          Reproduzir
+          {text.play}
         </button>
       </div>
 
