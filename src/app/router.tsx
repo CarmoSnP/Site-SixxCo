@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { Navigate, createBrowserRouter } from 'react-router'
 import { RootLayout } from '@/views/layouts/root-layout'
 
 export const router = createBrowserRouter([
@@ -16,8 +16,16 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('@/views/pages/portfolio')).PortfolioPage }),
       },
       {
-        path: 'streamer',
+        path: 'orcamentos',
+        lazy: async () => ({ Component: (await import('@/views/pages/budgets')).BudgetsPage }),
+      },
+      {
+        path: 'orcamentos/streamer',
         lazy: async () => ({ Component: (await import('@/views/pages/streamer')).StreamerPage }),
+      },
+      {
+        path: 'streamer',
+        element: <Navigate to="/orcamentos/streamer" replace />,
       },
       {
         path: 'projeto/:id',

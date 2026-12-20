@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useScrolled } from '@/app/hooks/use-scrolled'
 import { cn } from '@/app/lib/cn'
 import { Button } from '@/views/components/ui/button'
@@ -7,6 +7,8 @@ import { MainNav } from './main-nav'
 
 export function Header() {
   const scrolled = useScrolled(24)
+  // light-themed pages need the dark pill from the top, or the white nav disappears
+  const lightPage = useLocation().pathname.startsWith('/orcamentos/streamer')
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function Header() {
         <span
           className={cn(
             'absolute inset-0 -z-1 rounded-full border transition-[background-color,border-color] duration-300',
-            scrolled || menuOpen ? 'border-line bg-night/80 backdrop-blur-xl' : 'border-transparent',
+            scrolled || menuOpen || lightPage ? 'border-line bg-night/80 backdrop-blur-xl' : 'border-transparent',
           )}
           aria-hidden="true"
         />
