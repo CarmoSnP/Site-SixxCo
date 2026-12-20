@@ -4,6 +4,7 @@ import { cn } from '@/app/lib/cn'
 const LINKS = [
   { to: '/', label: 'Início', end: true },
   { to: '/portfolio', label: 'Portfólio', end: false },
+  { to: '/streamer', label: 'Streamer', end: false },
 ]
 
 const linkClass = cn(

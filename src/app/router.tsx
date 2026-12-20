@@ -16,6 +16,10 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('@/views/pages/portfolio')).PortfolioPage }),
       },
       {
+        path: 'streamer',
+        lazy: async () => ({ Component: (await import('@/views/pages/streamer')).StreamerPage }),
+      },
+      {
         path: 'projeto/:id',
         lazy: async () => ({ Component: (await import('@/views/pages/project')).ProjectPage }),
       },

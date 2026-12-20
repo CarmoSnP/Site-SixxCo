@@ -77,6 +77,12 @@ Propositalmente **diferente do Atlantis**: nada de caixa-alta condensada, retíc
 - Breakpoints padrão do Tailwind, mobile-first (`sm: md: lg:`).
 - O blur do header fica numa camada própria: `backdrop-filter` no pai prende o menu mobile `fixed` dentro dele.
 
+## Aba Streamer (Stream Pack)
+
+- Rota `/streamer` (`pages/streamer.tsx`), link "Streamer" no `main-nav` antes do "Contato". Monta o pacote visual da live a partir de `abaStreamerSixx/SIXX_Stream_Pack_Editor.html`.
+- Dados em `app/content/stream-pack.ts`: 3 planos (STARTER 350 / PRO 650 / FULL 990) e 15 serviços com `unit` (preço) e `qty: [starter, pro, full]`. **Preços são placeholders de protótipo**, calibrados para cada coluna de plano somar exatamente seu preço (testado em `tests/stream-pack.test.ts`) — ajustar com valores reais depois.
+- Clicar num plano = preset (`presetFor`), preenche as quantidades daquela coluna. Mexer item a item entra em modo "custom" e `packTotal` soma ao vivo. Teto `MAX_BUDGET` 990; como o máximo de cada item é a qty do FULL, a soma máxima já é 990 (o aviso de "passou do teto" é guarda defensiva, só dispara se algum máximo aumentar). CTA monta mensagem e abre o WhatsApp do `SITE`.
+
 ## Pendências
 
 - Portfólio só com projetos reais (exemplos removidos)
