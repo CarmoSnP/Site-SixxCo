@@ -33,16 +33,20 @@ export function StreamerPage() {
   usePageMeta({ title: s.metaTitle, description: s.metaDescription })
 
   const [qty, setQty] = useState<Selection>({})
-  const [cooling, setCooling] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [channel, setChannel] = useState('')
   const [handle, setHandle] = useState('')
+  const [contact, setContact] = useState('')
   const cleanHandle = handle.trim().replace(/^@+/, '')
-  const hasChannel = channel.trim() !== '' && cleanHandle !== ''
+  const validContact = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim())
   const [triedSend, setTriedSend] = useState(false)
   const channelRef = useRef<HTMLInputElement>(null)
   const handleRef = useRef<HTMLInputElement>(null)
+  const contactRef = useRef<HTMLInputElement>(null)
+  const botRef = useRef<HTMLInputElement>(null)
   const missingChannel = triedSend && channel.trim() === ''
   const missingHandle = triedSend && cleanHandle === ''
+  const missingContact = triedSend && !validContact
   const inputClass = (missing: boolean) => `rounded-full border bg-white px-5 py-3 text-ink placeholder:text-stone/60 transition-colors focus:outline-none ${missing ? 'border-ink ring-4 ring-yellow' : 'border-[#d6d6d6] focus:border-ink'}`
 
   const q = useMemo(() => quote(qty), [qty])
@@ -68,29 +72,50 @@ export function StreamerPage() {
     return `${included ? '+' : ''}${brl(itemCost(item, n - included))}`
   }
 
-  const mailtoHref = () => {
+  const order = () => {
     const lines = SERVICES.filter(item => qty[item.id]).map(item => `- ${svc(item.id).name} (x${qty[item.id]}) — ${lineLabel(item.id, qty[item.id])}`)
     const pricing = q.plan
       ? `${s.email.plan} ${q.plan.name}: ${brl(q.plan.price)}${q.extras ? `\n${s.email.extras}: ${brl(q.extras)}` : ''}\n`
       : ''
     const subject = `Stream Pack — ${channel.trim()} (@${cleanHandle}) — ${brl(q.total)}`
     const body = `${s.email.greeting}\n\n${s.email.channel}: ${channel.trim()}\n@: @${cleanHandle}\n\n${s.email.built}\n${lines.join('\n')}\n\n${pricing}${s.email.total}: ${brl(q.total)}`
-    return `mailto:${SITE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    return { subject, body }
   }
 
-  // anti-flood: só abre o cliente de e-mail uma vez a cada 15s
-  const sendEmail = () => {
-    if (cooling || !q.total) return
-    if (!hasChannel) {
+  // the site posts the order to Web3Forms, which mails it to SITE.email, so the visitor needs no mail app
+  const sendOrder = async () => {
+    if (status === 'sending' || status === 'sent' || !q.total) return
+    const empty = channel.trim() === '' ? channelRef.current : cleanHandle === '' ? handleRef.current : !validContact ? contactRef.current : null
+    if (empty) {
       setTriedSend(true)
-      const empty = channel.trim() === '' ? channelRef.current : handleRef.current
-      empty?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      empty?.focus({ preventScroll: true })
+      empty.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      empty.focus({ preventScroll: true })
       return
     }
-    window.location.href = mailtoHref()
-    setCooling(true)
-    setTimeout(() => setCooling(false), 15000)
+    const { subject, body } = order()
+    setStatus('sending')
+    try {
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: SITE.web3formsKey,
+          subject,
+          from_name: `${channel.trim()} (@${cleanHandle})`,
+          email: contact.trim(),
+          message: `${body}\n\n${s.email.contact}: ${contact.trim()}`,
+          ...(botRef.current?.checked ? { botcheck: true } : {}),
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.success) throw new Error(data?.message ?? res.statusText)
+      setStatus('sent')
+      // anti-flood: one order per 15s
+      setTimeout(() => setStatus('idle'), 15000)
+    }
+    catch {
+      setStatus('error')
+    }
   }
 
   return (
@@ -148,7 +173,7 @@ export function StreamerPage() {
 
         <section aria-labelledby="canal-title" className="mb-10">
           <h2 id="canal-title" className={`mb-6 pl-5 ${SECTION_TITLE}`}>{s.channelTitle}</h2>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-3">
             <label className="flex flex-col gap-2">
               <span className="pl-5 text-sm text-stone">{s.channelName}</span>
               <input
@@ -177,6 +202,23 @@ export function StreamerPage() {
               />
               {missingHandle && <span className="pl-5 text-sm font-medium text-ink">{s.missingHandle}</span>}
             </label>
+            <label className="flex flex-col gap-2">
+              <span className="pl-5 text-sm text-stone">{s.contact}</span>
+              <input
+                ref={contactRef}
+                type="email"
+                aria-invalid={missingContact}
+                value={contact}
+                onChange={e => setContact(e.target.value)}
+                maxLength={120}
+                placeholder="voce@email.com"
+                autoComplete="email"
+                spellCheck={false}
+                className={inputClass(missingContact)}
+              />
+              {missingContact && <span className="pl-5 text-sm font-medium text-ink">{s.missingContact}</span>}
+            </label>
+            <input ref={botRef} type="checkbox" name="botcheck" tabIndex={-1} aria-hidden className="hidden" />
           </div>
         </section>
 
@@ -191,21 +233,26 @@ export function StreamerPage() {
               <button type="button" onClick={reset} className="rounded-full px-4 py-2 text-sm text-ash transition-colors hover:text-white">{s.clear}</button>
               <button
                 type="button"
-                onClick={sendEmail}
-                disabled={!q.total || cooling}
+                onClick={sendOrder}
+                disabled={!q.total || status === 'sending' || status === 'sent'}
                 className="inline-flex min-h-12 items-center justify-center rounded-full bg-yellow px-6 text-[15px] font-medium text-ink transition-colors duration-300 hover:bg-yellow-soft disabled:opacity-40"
               >
-                {cooling ? s.sent : s.send}
+                {status === 'sending' ? s.sending : status === 'sent' ? s.sent : s.send}
               </button>
             </div>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-yellow transition-[width] duration-300" style={{ width: `${Math.min(100, (q.total / full) * 100)}%` }} />
           </div>
-          {(missingChannel || missingHandle) && (
+          {(missingChannel || missingHandle || missingContact) && (
             <p role="alert" className="mt-4 flex items-center gap-3 rounded-full border border-yellow/40 bg-yellow/10 py-2 pr-4 pl-2 text-sm">
               <span aria-hidden className="grid size-6 flex-none place-items-center rounded-full bg-yellow font-mono text-xs font-medium text-ink">!</span>
-              {s.missingAlert(missingChannel && missingHandle ? 'both' : missingChannel ? 'name' : 'handle')}
+              {s.missingAlert}
+            </p>
+          )}
+          {status === 'error' && (
+            <p role="alert" className="mt-4 text-sm text-ash">
+              {s.sendError} <a className="text-yellow underline" href={`mailto:${SITE.email}`}>{SITE.email}</a>
             </p>
           )}
         </div>
