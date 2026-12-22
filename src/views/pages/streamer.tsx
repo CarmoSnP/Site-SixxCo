@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { Link } from 'react-router'
 import { SITE } from '@/app/config/site'
 import { MAX_QTY, PLANS, SERVICES, SERVICE_GROUPS } from '@/app/content/stream-pack'
 import { usePageMeta } from '@/app/hooks/use-page-meta'
+import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { useI18n } from '@/app/i18n/i18n'
+import { orderPayload, sendOrder } from '@/app/services/stream-order'
 import { itemCost, presetFor, quote, type Selection } from '@/app/services/stream-pack'
 import { ArrowIcon } from '@/views/components/ui/arrow-icon'
 
@@ -13,10 +15,18 @@ const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', curren
 // Light, brushed-silver theme taken from the BannerSixxDMs artwork, to set this page apart from the dark site
 const METAL = 'border border-[#d6d6d6] bg-[linear-gradient(145deg,#ffffff,#e2e2e2)]'
 const SECTION_TITLE = 'text-2xl font-semibold tracking-tight text-ink'
+const INPUT = 'w-full rounded-full border border-transparent bg-white px-5 py-3 text-ink placeholder:text-stone/85 focus:border-ink focus:shadow-[0_0_0_1px_var(--color-ink)] focus:outline-none aria-invalid:border-ink aria-invalid:shadow-[0_0_0_1px_var(--color-ink)]'
+const BLACK_BUTTON = 'inline-flex min-h-12 items-center justify-center rounded-full bg-ink px-6 text-[15px] font-medium text-white transition-colors duration-300 hover:bg-[#000] disabled:opacity-40'
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const EMPTY_FIELDS = { name: '', email: '', channel: '', handle: '', platform: 0, contact: '', colors: '', content: '', refs: '', deadline: '', notes: '' }
+type Fields = typeof EMPTY_FIELDS
+type TextField = Exclude<keyof Fields, 'platform'>
+type Notice = 'check' | 'empty' | 'sending' | 'error' | null
 
 function Stepper({ value, max, removeLabel, addLabel, onChange }: { value: number, max: number, removeLabel: string, addLabel: string, onChange: (n: number) => void }) {
   const step = (d: number) => onChange(Math.min(max, Math.max(0, value + d)))
-  const btn = 'grid size-8 place-items-center rounded-full text-lg text-ink transition-colors hover:bg-ink/8 disabled:opacity-25'
+  const btn = 'grid size-9 place-items-center rounded-full text-lg text-ink transition-colors hover:bg-ink/8 disabled:opacity-25'
   return (
     <div className="flex items-center gap-1 rounded-full border border-[#d6d6d6] bg-[#f1f1f1] p-1">
       <button type="button" aria-label={removeLabel} disabled={value <= 0} onClick={() => step(-1)} className={btn}>−</button>
@@ -27,36 +37,60 @@ function Stepper({ value, max, removeLabel, addLabel, onChange }: { value: numbe
 }
 
 export function StreamerPage() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const s = t.streamer
   const svc = (id: string) => s.services[id as keyof typeof s.services]
+  const reduced = useReducedMotion()
   usePageMeta({ title: s.metaTitle, description: s.metaDescription })
 
   const [qty, setQty] = useState<Selection>({})
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
-  const [channel, setChannel] = useState('')
-  const [handle, setHandle] = useState('')
-  const [contact, setContact] = useState('')
-  const cleanHandle = handle.trim().replace(/^@+/, '')
-  const validContact = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim())
-  const [triedSend, setTriedSend] = useState(false)
-  const channelRef = useRef<HTMLInputElement>(null)
-  const handleRef = useRef<HTMLInputElement>(null)
-  const contactRef = useRef<HTMLInputElement>(null)
+  const [fields, setFields] = useState<Fields>(EMPTY_FIELDS)
+  const [tried, setTried] = useState(false)
+  const [notice, setNotice] = useState<Notice>(null)
+  const [done, setDone] = useState(false)
   const botRef = useRef<HTMLInputElement>(null)
-  const missingChannel = triedSend && channel.trim() === ''
-  const missingHandle = triedSend && cleanHandle === ''
-  const missingContact = triedSend && !validContact
-  const inputClass = (missing: boolean) => `rounded-full border bg-white px-5 py-3 text-ink placeholder:text-stone/60 transition-colors focus:outline-none ${missing ? 'border-ink ring-4 ring-yellow' : 'border-[#d6d6d6] focus:border-ink'}`
+  const closeRef = useRef<HTMLElement>(null)
+  const formTitleRef = useRef<HTMLHeadingElement>(null)
+  const doneTitleRef = useRef<HTMLHeadingElement>(null)
+  const plansRef = useRef<HTMLHeadingElement>(null)
+  const sending = notice === 'sending'
 
   const q = useMemo(() => quote(qty), [qty])
-  const selectedCount = SERVICES.reduce((n, item) => n + (qty[item.id] ? 1 : 0), 0)
+  const chosen = SERVICES.filter(item => qty[item.id])
   const planQty = (id: string) => q.plan?.includes[id] ?? 0
+  const handle = fields.handle.trim().replace(/^@+/, '')
 
-  const reset = () => setQty({})
+  const errors: Partial<Record<TextField, string>> = {
+    name: fields.name.trim() ? '' : s.form.missingName,
+    email: EMAIL.test(fields.email.trim()) ? '' : s.form.missingEmail,
+    channel: fields.channel.trim() ? '' : s.missingChannel,
+    handle: handle ? '' : s.missingHandle,
+  }
+  const firstError = (Object.keys(errors) as TextField[]).find(k => errors[k])
+
+  // the summary must match the order being sent; any change after sending starts a new order
+  const changeSelection = (next: Selection) => {
+    if (sending) return
+    setQty(next)
+    setDone(false)
+    setNotice(null)
+  }
+  const reset = () => changeSelection({})
   // clicking the plan the selection is already priced on clears everything
-  const applyPlan = (i: number) => (q.plan === PLANS[i] ? reset() : setQty(presetFor(PLANS[i])))
-  const setItem = (id: string, next: number) => setQty({ ...qty, [id]: next })
+  const applyPlan = (i: number) => changeSelection(q.plan === PLANS[i] ? {} : presetFor(PLANS[i]))
+  const setItem = (id: string, next: number) => changeSelection({ ...qty, [id]: next })
+  const setField = (key: keyof Fields, value: string | number) => setFields(f => ({ ...f, [key]: value }))
+
+  const goTo = (target: HTMLElement | null, focus: HTMLElement | null = target) => {
+    target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    focus?.focus({ preventScroll: true })
+  }
+
+  useEffect(() => {
+    if (!done) return
+    closeRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    doneTitleRef.current?.focus({ preventScroll: true })
+  }, [done, reduced])
 
   const full = PLANS[2].price
   const summary = q.total === 0
@@ -72,55 +106,68 @@ export function StreamerPage() {
     return `${included ? '+' : ''}${brl(itemCost(item, n - included))}`
   }
 
-  const order = () => {
-    const lines = SERVICES.filter(item => qty[item.id]).map(item => `- ${svc(item.id).name} (x${qty[item.id]}) — ${lineLabel(item.id, qty[item.id])}`)
-    const pricing = q.plan
-      ? `${s.email.plan} ${q.plan.name}: ${brl(q.plan.price)}${q.extras ? `\n${s.email.extras}: ${brl(q.extras)}` : ''}\n`
-      : ''
-    const subject = `Stream Pack — ${channel.trim()} (@${cleanHandle}) — ${brl(q.total)}`
-    const body = `${s.email.greeting}\n\n${s.email.channel}: ${channel.trim()}\n@: @${cleanHandle}\n\n${s.email.built}\n${lines.join('\n')}\n\n${pricing}${s.email.total}: ${brl(q.total)}`
-    return { subject, body }
-  }
-
-  // the site posts the order to Web3Forms, which mails it to SITE.email, so the visitor needs no mail app
-  const sendOrder = async () => {
-    if (status === 'sending' || status === 'sent' || !q.total) return
-    const empty = channel.trim() === '' ? channelRef.current : cleanHandle === '' ? handleRef.current : !validContact ? contactRef.current : null
-    if (empty) {
-      setTriedSend(true)
-      empty.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      empty.focus({ preventScroll: true })
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (sending) return
+    setTried(true)
+    if (firstError) {
+      setNotice('check')
+      document.getElementById(`sp-${firstError}`)?.focus()
       return
     }
-    const { subject, body } = order()
-    setStatus('sending')
-    try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          access_key: SITE.web3formsKey,
-          subject,
-          from_name: `${channel.trim()} (@${cleanHandle})`,
-          email: contact.trim(),
-          message: `${body}\n\n${s.email.contact}: ${contact.trim()}`,
-          ...(botRef.current?.checked ? { botcheck: true } : {}),
-        }),
-      })
-      const data = await res.json().catch(() => null)
-      if (!res.ok || !data?.success) throw new Error(data?.message ?? res.statusText)
-      setStatus('sent')
-      // anti-flood: one order per 15s
-      setTimeout(() => setStatus('idle'), 15000)
+    if (!q.total) {
+      setNotice('empty')
+      return
     }
-    catch {
-      setStatus('error')
+    setNotice('sending')
+    try {
+      const trimmed = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as Fields
+      await sendOrder(orderPayload(qty, { ...trimmed, handle, lang, botcheck: !!botRef.current?.checked }))
+      setNotice(null)
+      setDone(true)
+    }
+    catch (err) {
+      console.error('Stream Pack order failed:', err)
+      setNotice('error')
     }
   }
+
+  const again = () => {
+    setFields(EMPTY_FIELDS)
+    setTried(false)
+    changeSelection({})
+    goTo(plansRef.current)
+  }
+
+  const noticeText = { check: s.form.checkFields, empty: s.form.emptyOrder, sending: s.form.sending, error: s.form.error(SITE.email) }
+
+  const field = (key: TextField, label: string, props: InputHTMLAttributes<HTMLInputElement> = {}) => {
+    const error = tried ? errors[key] : ''
+    return (
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`sp-${key}`} className="pl-5 text-sm font-medium">{label}</label>
+        <input
+          id={`sp-${key}`}
+          value={fields[key]}
+          onChange={e => setField(key, e.target.value)}
+          aria-invalid={!!error}
+          aria-describedby={error ? `sp-${key}-e` : undefined}
+          className={INPUT}
+          {...props}
+        />
+        {error && <p id={`sp-${key}-e`} className="pl-5 text-sm font-medium"><span className="font-semibold">! </span>{error}</p>}
+      </div>
+    )
+  }
+
+  const orderLines: [string, string][] = [
+    ...(q.plan ? [[s.order.plan(q.plan.name), brl(q.plan.price)] as [string, string]] : []),
+    ...chosen.map(item => [`${qty[item.id]}× ${svc(item.id).name}`, lineLabel(item.id, qty[item.id])!] as [string, string]),
+  ]
 
   return (
     <div className="bg-[#f1f1f1] text-ink">
-      <main className="page pt-32 pb-40 md:pt-40">
+      <main className="page pt-32 pb-24 md:pt-40">
         <Link to="/orcamentos" className="group mb-8 inline-flex items-center gap-2 text-sm text-stone transition-colors hover:text-ink">
           <ArrowIcon className="-rotate-135 transition-transform duration-300 group-hover:-translate-x-1" />
           {s.back}
@@ -144,9 +191,11 @@ export function StreamerPage() {
           </div>
         </header>
 
-        <section aria-labelledby="planos-title" className="mb-16">
+        {/* the total bar only sticks while plans and items are on screen, so it never covers the closing form */}
+        <div>
+        <section aria-labelledby="planos-title" className="mb-10">
           <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="planos-title" className={SECTION_TITLE}>{s.plansTitle}</h2>
+            <h2 ref={plansRef} tabIndex={-1} id="planos-title" className={`${SECTION_TITLE} scroll-mt-28 focus:outline-none`}>{s.plansTitle}</h2>
             <p className="text-sm text-stone">{s.plansHint}</p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
@@ -171,90 +220,28 @@ export function StreamerPage() {
           </div>
         </section>
 
-        <section aria-labelledby="canal-title" className="mb-10">
-          <h2 id="canal-title" className={`mb-6 pl-5 ${SECTION_TITLE}`}>{s.channelTitle}</h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            <label className="flex flex-col gap-2">
-              <span className="pl-5 text-sm text-stone">{s.channelName}</span>
-              <input
-                ref={channelRef}
-                aria-invalid={missingChannel}
-                value={channel}
-                onChange={e => setChannel(e.target.value)}
-                maxLength={60}
-                placeholder={s.channelPlaceholder}
-                className={inputClass(missingChannel)}
-              />
-              {missingChannel && <span className="pl-5 text-sm font-medium text-ink">{s.missingName}</span>}
-            </label>
-            <label className="flex flex-col gap-2">
-              <span className="pl-5 text-sm text-stone">{s.handle}</span>
-              <input
-                ref={handleRef}
-                aria-invalid={missingHandle}
-                value={handle}
-                onChange={e => setHandle(e.target.value)}
-                maxLength={40}
-                placeholder="@seucanal"
-                autoCapitalize="none"
-                spellCheck={false}
-                className={inputClass(missingHandle)}
-              />
-              {missingHandle && <span className="pl-5 text-sm font-medium text-ink">{s.missingHandle}</span>}
-            </label>
-            <label className="flex flex-col gap-2">
-              <span className="pl-5 text-sm text-stone">{s.contact}</span>
-              <input
-                ref={contactRef}
-                type="email"
-                aria-invalid={missingContact}
-                value={contact}
-                onChange={e => setContact(e.target.value)}
-                maxLength={120}
-                placeholder="voce@email.com"
-                autoComplete="email"
-                spellCheck={false}
-                className={inputClass(missingContact)}
-              />
-              {missingContact && <span className="pl-5 text-sm font-medium text-ink">{s.missingContact}</span>}
-            </label>
-            <input ref={botRef} type="checkbox" name="botcheck" tabIndex={-1} aria-hidden className="hidden" />
-          </div>
-        </section>
-
-        <div className="sticky top-24 z-20 mb-10 rounded-(--radius-tile) bg-ink/95 p-5 text-white backdrop-blur md:p-6">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="text-sm text-ash">{summary}, {s.itemCount(selectedCount)}</span>
-              <p className="heading text-5xl whitespace-nowrap">{brl(q.total)}</p>
-              {q.plan && <p className="mt-1 text-sm text-yellow">{s.savings(brl(q.aLaCarte - q.total))}</p>}
+        <div className="sticky top-24 z-20 mb-10 rounded-[22px] bg-ink px-[18px] pt-3.5 pb-4 text-white sm:rounded-(--radius-tile) sm:px-6 sm:pt-5 sm:pb-6">
+          <div className="mb-2.5 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 sm:mb-4 sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
+            <div aria-live="polite" className="contents sm:block">
+              <span className="col-span-2 text-[13px] text-ash sm:text-sm">{summary}, {s.itemCount(chosen.length)}</span>
+              <p className="heading text-[40px] whitespace-nowrap sm:text-5xl">{brl(q.total)}</p>
+              {q.plan && <p className="order-3 col-span-2 text-[13px] text-yellow sm:mt-1 sm:text-sm">{s.savings(brl(q.aLaCarte - q.total))}</p>}
             </div>
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={reset} className="rounded-full px-4 py-2 text-sm text-ash transition-colors hover:text-white">{s.clear}</button>
+            <div className="flex items-center sm:gap-3">
+              <button type="button" onClick={reset} className="rounded-full px-2.5 py-3 text-sm text-ash transition-colors hover:text-white sm:px-4">{s.clear}</button>
               <button
                 type="button"
-                onClick={sendOrder}
-                disabled={!q.total || status === 'sending' || status === 'sent'}
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-yellow px-6 text-[15px] font-medium text-ink transition-colors duration-300 hover:bg-yellow-soft disabled:opacity-40"
+                onClick={() => goTo(closeRef.current, done ? doneTitleRef.current : formTitleRef.current)}
+                disabled={!q.total}
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-yellow px-[18px] text-[15px] font-medium whitespace-nowrap text-ink transition-colors duration-300 hover:bg-yellow-soft disabled:opacity-40 sm:min-h-12 sm:px-6"
               >
-                {status === 'sending' ? s.sending : status === 'sent' ? s.sent : s.send}
+                {s.review}
               </button>
             </div>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div aria-hidden className="h-2 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-yellow transition-[width] duration-300" style={{ width: `${Math.min(100, (q.total / full) * 100)}%` }} />
           </div>
-          {(missingChannel || missingHandle || missingContact) && (
-            <p role="alert" className="mt-4 flex items-center gap-3 rounded-full border border-yellow/40 bg-yellow/10 py-2 pr-4 pl-2 text-sm">
-              <span aria-hidden className="grid size-6 flex-none place-items-center rounded-full bg-yellow font-mono text-xs font-medium text-ink">!</span>
-              {s.missingAlert}
-            </p>
-          )}
-          {status === 'error' && (
-            <p role="alert" className="mt-4 text-sm text-ash">
-              {s.sendError} <a className="text-yellow underline" href={`mailto:${SITE.email}`}>{SITE.email}</a>
-            </p>
-          )}
         </div>
 
         <section aria-labelledby="itens-title" className="mb-16">
@@ -269,16 +256,16 @@ export function StreamerPage() {
                     const line = lineLabel(item.id, n)
                     const { name, spec } = svc(item.id)
                     return (
-                      <li key={item.id} className={`flex flex-wrap items-center gap-4 px-4 py-4 transition-colors md:px-6 ${n ? 'bg-yellow/25' : ''}`}>
-                        <div className="min-w-0 flex-1">
+                      <li key={item.id} className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-4 transition-colors md:flex-nowrap md:px-6 ${n ? 'bg-yellow-soft' : ''}`}>
+                        <div className="min-w-0 basis-full md:flex-1 md:basis-auto">
                           <p className="font-medium">{name}</p>
                           <p className="text-sm text-stone">{spec}</p>
                           <p className="text-sm text-stone">
                             {s.perUnit(brl(item.unit), item.pack ? { size: item.pack.size, price: brl(item.pack.price) } : null)}
                           </p>
                         </div>
-                        {line && <span className={`text-sm font-medium ${line.includes('R$') ? 'font-mono tabular-nums' : 'text-stone'}`}>{line}</span>}
                         <Stepper value={n} max={MAX_QTY} removeLabel={s.removeOne(name)} addLabel={s.addOne(name)} onChange={v => setItem(item.id, v)} />
+                        {line && <span className={`text-sm font-medium whitespace-nowrap md:order-first md:ml-auto ${line.includes('R$') ? 'font-mono tabular-nums' : 'text-stone'}`}>{line}</span>}
                       </li>
                     )
                   })}
@@ -287,8 +274,9 @@ export function StreamerPage() {
             ))}
           </div>
         </section>
+        </div>
 
-        <section aria-labelledby="brindes-title" className="mb-16 grid gap-8 md:grid-cols-2">
+        <section aria-labelledby="brindes-title" className="grid gap-8 md:grid-cols-2">
           <div className={`self-start rounded-(--radius-tile) p-6 md:p-8 ${METAL}`}>
             <h2 id="brindes-title" className={`mb-5 ${SECTION_TITLE}`}>{s.giftsTitle}</h2>
             <ul className="grid gap-3">
@@ -306,6 +294,103 @@ export function StreamerPage() {
               {s.terms.map(term => <li key={term}>{term}</li>)}
             </ul>
           </div>
+        </section>
+
+        {/* closing block: the yellow panel with a black cut-out, same language as "Bora criar junto?" */}
+        <section
+          ref={closeRef}
+          aria-labelledby="sp-fechar-t"
+          className="mt-20 grid scroll-mt-24 gap-8 rounded-(--radius-tile) bg-yellow p-3 lg:grid-cols-[1.2fr_1fr] [&_:focus-visible]:outline-ink"
+        >
+          <div className="px-3 pt-6 pb-3 md:pt-9 md:pr-3 md:pb-7 md:pl-9">
+            {done
+              ? (
+                <div>
+                  <h2 ref={doneTitleRef} tabIndex={-1} className="heading mb-8 text-[clamp(52px,6vw,84px)] focus:outline-none">{s.form.doneTitle}</h2>
+                  <p className="max-w-md text-lg">{s.form.done(fields.channel.trim(), fields.email.trim())}</p>
+                  <button type="button" onClick={again} className={`${BLACK_BUTTON} mt-7`}>{s.form.again}</button>
+                </div>
+              )
+              : (
+                <form noValidate onSubmit={submit}>
+                  <h2 ref={formTitleRef} id="sp-fechar-t" tabIndex={-1} className="heading mb-8 text-[clamp(52px,6vw,84px)] focus:outline-none">{s.form.title}</h2>
+                  <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
+                    {field('name', s.form.name, { autoComplete: 'name', maxLength: 80 })}
+                    {field('email', s.form.email, { type: 'email', autoComplete: 'email', maxLength: 120, spellCheck: false })}
+                    {field('channel', s.channelName, { maxLength: 60, placeholder: s.channelPlaceholder })}
+                    {field('handle', s.handle, { maxLength: 40, placeholder: '@seucanal', autoCapitalize: 'none', spellCheck: false })}
+                    <fieldset className="flex min-w-0 flex-col gap-2">
+                      <legend className="pl-5 text-sm font-medium">{s.form.platform}</legend>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {s.form.platforms.map((label, i) => (
+                          <label key={label} className="relative">
+                            <input
+                              type="radio"
+                              name="platform"
+                              checked={fields.platform === i}
+                              onChange={() => setField('platform', i)}
+                              className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+                            />
+                            <span className="block rounded-full bg-white px-5 py-3 peer-checked:bg-ink peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink">{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    {field('contact', s.form.contact, { maxLength: 80 })}
+                  </div>
+
+                  <details className="mt-6 border-t border-ink/20">
+                    <summary className="cursor-pointer px-5 pt-[18px] font-medium">
+                      {s.form.brief}
+                      <span className="ml-1.5 text-sm font-normal">{s.form.briefHint}</span>
+                    </summary>
+                    <div className="mt-5 grid gap-x-4 gap-y-5 md:grid-cols-2">
+                      {field('colors', s.form.colors, { maxLength: 200, placeholder: s.form.colorsPlaceholder })}
+                      {field('content', s.form.content, { maxLength: 200, placeholder: s.form.contentPlaceholder })}
+                      {field('refs', s.form.refs, { maxLength: 500, placeholder: s.form.refsPlaceholder })}
+                      {field('deadline', s.form.deadline, { maxLength: 100, placeholder: s.form.deadlinePlaceholder })}
+                      <div className="flex flex-col gap-2 md:col-span-2">
+                        <label htmlFor="sp-notes" className="pl-5 text-sm font-medium">{s.form.notes}</label>
+                        <textarea
+                          id="sp-notes"
+                          value={fields.notes}
+                          onChange={e => setField('notes', e.target.value)}
+                          maxLength={1500}
+                          className={`${INPUT} block min-h-26 resize-y rounded-3xl`}
+                        />
+                      </div>
+                    </div>
+                  </details>
+
+                  <input ref={botRef} type="checkbox" name="botcheck" tabIndex={-1} aria-hidden autoComplete="off" className="hidden" />
+                  <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <button type="submit" disabled={sending} className={BLACK_BUTTON}>{s.form.send}</button>
+                    <p role="status" className="flex-[1_1_220px] text-sm font-medium">{notice && noticeText[notice]}</p>
+                  </div>
+                </form>
+              )}
+          </div>
+
+          <aside aria-labelledby="sp-resumo" className="flex flex-col rounded-[18px] bg-[#000] px-6 py-7 text-white lg:p-9">
+            <h3 id="sp-resumo" className="mb-5 text-lg font-semibold">{s.order.title}</h3>
+            {orderLines.length === 0
+              ? <p className="text-ash">{s.order.empty}</p>
+              : (
+                <ul>
+                  {orderLines.map(([label, value]) => (
+                    <li key={label} className="flex justify-between gap-4 border-t border-white/14 py-2.5">
+                      <span>{label}</span>
+                      <span className="whitespace-nowrap text-ash">{value}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            <div className="mt-auto pt-8">
+              {orderLines.length > 0 && <p className="mb-3">{s.order.gifts(s.gifts.length)}</p>}
+              <p className="heading text-[clamp(64px,8vw,84px)] whitespace-nowrap text-yellow">{brl(q.total)}</p>
+              <p className="mt-2 text-sm text-ash">{s.order.note}</p>
+            </div>
+          </aside>
         </section>
       </main>
     </div>
